@@ -4,7 +4,8 @@ set -euo pipefail
 org=${GITHUB_ORG:-FIAP-Mechanics}
 avaliador=${AVALIADOR:-soat-architecture}
 aprovacoes=${APROVACOES_OBRIGATORIAS:-0}
-repos=(fiap-mecanica fiap-mecanica-lambda fiap-mecanica-k8s-infra fiap-mecanica-infra-dbs)
+repos=(fiap-mecanica-atendimento fiap-mecanica-pagamento fiap-mecanica-execucao fiap-mecanica-cadastro
+  fiap-mecanica-lambda fiap-mecanica-k8s-infra fiap-mecanica-infra-dbs)
 
 ruleset=$(cat <<JSON
 {

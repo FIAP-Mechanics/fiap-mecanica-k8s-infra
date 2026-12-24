@@ -1,25 +1,30 @@
 # fiap-mecanica-k8s-infra
 
-Infraestrutura Kubernetes da Oficina Mecânica (Tech Challenge, Fase 3), provisionada com Terraform na AWS. É o **repositório 2 de 4**
-e a base dos demais: a rede e o cluster EKS são criados aqui, e os repositórios do banco e da Lambda leem seus outputs pelo state remoto.
+Infraestrutura Kubernetes da Oficina Mecânica (Tech Challenge, Fase 4), provisionada com Terraform na AWS. É a base
+dos demais repositórios: a rede e o cluster EKS são criados aqui, e os repositórios do banco e da Lambda leem seus outputs pelo state remoto.
 
-**APIs:** [collection Postman](https://github.com/FIAP-Mechanics/fiap-mecanica/blob/main/postman/mecanica-completa.postman_collection.json) · [OpenAPI da Lambda](https://github.com/FIAP-Mechanics/fiap-mecanica-lambda/blob/main/openapi.yaml).
+**APIs:** [collection Postman](postman/mecanica.postman_collection.json) · [OpenAPI da Lambda](https://github.com/FIAP-Mechanics/fiap-mecanica-lambda/blob/main/openapi.yaml).
 
 | Repositório | Papel |
 |---|---|
-| **fiap-mecanica-k8s-infra** (este) | VPC, cluster EKS com escalabilidade, dashboards e alertas de observabilidade |
+| **fiap-mecanica-k8s-infra** (este) | VPC, cluster EKS, plataforma compartilhada (Kong, RabbitMQ, MongoDB), dashboards e alertas |
 | [fiap-mecanica-infra-dbs](https://github.com/FIAP-Mechanics/fiap-mecanica-infra-dbs) | RDS PostgreSQL gerenciado |
 | [fiap-mecanica-lambda](https://github.com/FIAP-Mechanics/fiap-mecanica-lambda) | Function serverless de autenticação por CPF |
-| [fiap-mecanica](https://github.com/FIAP-Mechanics/fiap-mecanica) | Microsserviços, API Gateway (Kong) e manifests Kubernetes |
+| [fiap-mecanica-atendimento](https://github.com/FIAP-Mechanics/fiap-mecanica-atendimento) | Ordem de serviço e orquestração da saga (PostgreSQL) |
+| [fiap-mecanica-pagamento](https://github.com/FIAP-Mechanics/fiap-mecanica-pagamento) | Orçamento, Mercado Pago e estorno (PostgreSQL) |
+| [fiap-mecanica-execucao](https://github.com/FIAP-Mechanics/fiap-mecanica-execucao) | Fila, diagnóstico, reparo e estoque (MongoDB) |
+| [fiap-mecanica-cadastro](https://github.com/FIAP-Mechanics/fiap-mecanica-cadastro) | Clientes, veículos, serviços, funcionários e login (PostgreSQL) |
 
 ## O que este repositório provisiona
 
 - **Rede e cluster** (raiz): VPC com 2 AZs, subnets públicas e privadas, NAT, EKS (`aws_eks_cluster`) e node group gerenciado com
   escalabilidade (`node_min_size` / `node_max_size` por ambiente em `envs/`). No AWS Academy usa a `LabRole` existente.
-- **Observabilidade** ([`observability/`](observability)): dashboard de 5 páginas (Negócio, APIs, Saúde e uptime, Kubernetes e Logs)
-  e 7 condições de alerta no **New Relic**, por Terraform. Cobre latência das APIs, CPU e memória do Kubernetes, healthchecks e
+- **Observabilidade** ([`observability/`](observability)): dashboard de 6 páginas (Negócio, Saga, APIs, Saúde e uptime, Kubernetes e Logs)
+  e 8 condições de alerta no **New Relic**, por Terraform. Cobre latência das APIs, CPU e memória do Kubernetes, healthchecks e
   uptime, falhas no processamento de ordens de serviço e logs JSON com correlação (`request_id`, `trace.id`).
-- **Scripts do laboratório** ([`scripts/`](scripts)): criação do bucket de state, secrets nos 4 repositórios, proteção de branches e
+- **Plataforma** ([`platform/`](platform)): Kong, RabbitMQ, MongoDB (replica set de um nó), criação dos bancos e usuários no RDS, view da
+  autenticação por CPF, secrets, Metrics Server e coletor do New Relic. Cada serviço tem usuário e banco próprios, sem acesso aos demais.
+- **Scripts do laboratório** ([`scripts/`](scripts)): criação do bucket de state, secrets nos 7 repositórios, proteção de branches e
   derrubada do ambiente.
 
 ## Tecnologias
@@ -47,7 +52,7 @@ flowchart TB
         s3[("S3<br/>state: infra-k8s/ambiente.tfstate<br/>observability/ambiente.tfstate")]
     end
     gha[GitHub Actions] -- terraform apply --> aws
-    gha -- terraform apply --> nr[New Relic<br/>dashboard e 7 alertas]
+    gha -- terraform apply --> nr[New Relic<br/>dashboard e 8 alertas]
     eks -. "outputs: vpc_id, subnets, cluster_name, SG" .-> s3
 ```
 
@@ -59,13 +64,30 @@ flowchart TB
 ├── envs/                        # homologacao.tfvars e producao.tfvars
 ├── observability/               # dashboard e alertas do New Relic (state próprio)
 │   └── envs/
+├── platform/                    # Kong, RabbitMQ, MongoDB e bootstrap do RDS (base e overlays)
+├── postman/                     # collection do fluxo completo e environments
 ├── scripts/
+│   ├── kind-local.sh            # stack completa em um cluster kind
+│   ├── k8s-secrets.sh           # cria os Secrets do Kubernetes a partir do ambiente
+│   ├── smoke-test.sh            # valida o gateway publicado
 │   ├── aws-lab-bootstrap.sh     # bucket S3 do state (uma vez por conta)
-│   ├── aws-lab-secrets.sh       # secrets/variables nos 4 repositórios
+│   ├── aws-lab-secrets.sh       # secrets/variables nos 7 repositórios
 │   ├── github-governanca.sh     # proteção de main/homologacao e acesso do avaliador
 │   └── aws-lab-down.sh          # destrói o ambiente (todos os repositórios)
-└── .github/workflows/           # ci.yml e deploy.yml
+└── .github/workflows/           # ci.yml, deploy.yml e platform.yml
 ```
+
+## Stack completa em um cluster local
+
+Com Docker, kind e kubectl, e os repositórios dos quatro serviços clonados lado a lado:
+
+```bash
+scripts/kind-local.sh
+ADMIN_PASSWORD=admin123 scripts/smoke-test.sh http://localhost:8080 admin@mecanica.com
+```
+
+O gateway fica em `http://localhost:8080`, e o Mercado Pago é simulado. Para pagar pelo Postman, exponha o simulador:
+`kubectl port-forward -n mecanica svc/mercadopago-simulado 8090:8090`.
 
 ## Como executar
 
@@ -105,9 +127,14 @@ Regras do repositório: `main` e `homologacao` protegidas (sem commit direto, pu
 
 ### Ordem de provisionamento
 
-Os repositórios se ligam por state remoto, então a ordem importa: **fiap-mecanica-k8s-infra** → fiap-mecanica-infra-dbs →
-fiap-mecanica-lambda → fiap-mecanica. Para destruir, a ordem inversa: `scripts/aws-lab-down.sh <ambiente>` faz o caminho completo
-(espera os quatro repositórios clonados lado a lado). O ambiente consome crédito do lab: destrua ao fim de cada sessão.
+1. **fiap-mecanica-k8s-infra**, workflow `Deploy`: rede e EKS.
+2. **fiap-mecanica-infra-dbs**: RDS.
+3. **fiap-mecanica-k8s-infra**, workflow `Plataforma`: secrets, Kong, RabbitMQ, MongoDB e bancos.
+4. **fiap-mecanica-cadastro**, **execucao**, **pagamento** e **atendimento**, em qualquer ordem.
+5. **fiap-mecanica-lambda**: autenticação por CPF, que lê o banco do Cadastro.
+
+Os secrets dos serviços ficam só neste repositório (`scripts/aws-lab-secrets.sh`); os repositórios dos serviços recebem apenas as
+credenciais da AWS. Para destruir: `scripts/aws-lab-down.sh <ambiente>`. O ambiente consome crédito do lab: destrua ao fim de cada sessão.
 
 ## Dockerfile
 

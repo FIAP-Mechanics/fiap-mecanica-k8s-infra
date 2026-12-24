@@ -1,0 +1,33 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: mecanica
+
+resources:
+  - ../../base
+  - postgres.yaml
+  - mailpit.yaml
+  - auth-cpf-deployment.yaml
+  - auth-cpf-service.yaml
+
+images:
+  - name: mecanica/auth-cpf
+    newName: ghcr.io/fiap-mechanics/mecanica-auth-cpf
+    newTag: latest
+
+patches:
+  - path: kong.yaml
+  - target:
+      kind: Service
+      name: postgres-mecanica
+    patch: |-
+      - op: replace
+        path: /spec
+        value:
+          type: ClusterIP
+          selector:
+            app.kubernetes.io/name: postgres-mecanica
+          ports:
+          - name: postgresql
+            port: 5432
+            targetPort: 5432

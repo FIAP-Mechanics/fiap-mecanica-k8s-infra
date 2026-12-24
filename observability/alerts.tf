@@ -74,7 +74,7 @@ resource "newrelic_nrql_alert_condition" "falha_integracao" {
   policy_id                    = newrelic_alert_policy.mecanica.id
   type                         = "static"
   name                         = "Falha na integração entre serviços (5xx ou sem resposta)"
-  description                  = "O atendimento não conseguiu obter resposta de cliente, veículo, serviço ou estoque."
+  description                  = "Um serviço não obteve resposta de outro microsserviço ou do Mercado Pago."
   enabled                      = true
   violation_time_limit_seconds = 86400
   aggregation_method           = "cadence"
@@ -110,6 +110,31 @@ resource "newrelic_nrql_alert_condition" "falha_notificacao" {
 
   nrql {
     query = "SELECT sum(notificacao.falhas) FROM Metric WHERE ${local.env_filter}"
+  }
+
+  critical {
+    operator              = "above"
+    threshold             = 0
+    threshold_duration    = 300
+    threshold_occurrences = "at_least_once"
+  }
+}
+
+resource "newrelic_nrql_alert_condition" "falha_compensacao" {
+  policy_id                    = newrelic_alert_policy.mecanica.id
+  type                         = "static"
+  name                         = "Compensação da saga falhou"
+  description                  = "Uma saga terminou em FALHA_COMPENSACAO e exige tratamento manual (docs/saga.md do atendimento)."
+  enabled                      = true
+  violation_time_limit_seconds = 86400
+  aggregation_method           = "cadence"
+  aggregation_window           = 60
+  aggregation_delay            = 120
+  fill_option                  = "static"
+  fill_value                   = 0
+
+  nrql {
+    query = "SELECT sum(saga.compensacao.falhas) FROM Metric WHERE ${local.env_filter}"
   }
 
   critical {

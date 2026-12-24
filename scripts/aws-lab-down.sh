@@ -32,6 +32,9 @@ if aws eks describe-cluster --name "$cluster" --region "$region" > /dev/null 2>&
   helm uninstall nr-k8s-otel-collector -n newrelic > /dev/null 2>&1 || true
   kubectl delete namespace newrelic --ignore-not-found --timeout=300s
   kubectl delete namespace "$ns" --ignore-not-found --timeout=300s
+  # O EBS CSI apaga os volumes depois do namespace; sem a espera, eles sobrariam na conta gerando custo.
+  kubectl wait --for=delete pv --all --timeout=180s ||
+    echo "Aviso: há volumes não removidos; confira os volumes EBS no console da AWS." >&2
 fi
 
 destroy "$lambda/infra" auth-cpf

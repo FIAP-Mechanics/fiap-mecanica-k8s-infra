@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong
+spec:
+  type: LoadBalancer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+spec:
+  replicas: 1
+  template:
+    spec:
+      initContainers:
+      - name: render-config
+        env:
+        - name: LAMBDA_HOST
+          value: lambda.us-east-1.amazonaws.com
+        - name: LAMBDA_PORT
+          value: "443"
+        - name: LAMBDA_DISABLE_HTTPS
+          value: "false"
+        - name: LAMBDA_FUNCTION
+          value: mecanica-auth-cpf-homologacao
+        - name: LAMBDA_AWS_KEY
+          value: ""
+        - name: LAMBDA_AWS_SECRET
+          value: ""
+        - name: OTEL_ENABLED
+          value: "true"
+        - name: DEPLOYMENT_ENVIRONMENT
+          value: homologacao
+      containers:
+      - name: kong
+        env:
+        - name: KONG_REAL_IP_HEADER
+          value: X-Forwarded-For
+        - name: KONG_TRUSTED_IPS
+          value: 10.10.0.0/16
