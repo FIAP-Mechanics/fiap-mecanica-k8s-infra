@@ -47,3 +47,22 @@ jobs:
           terraform fmt -check -recursive
           terraform init -backend=false -input=false
           terraform validate
+
+  platform:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Render dos manifests
+        run: |
+          for overlay in local homologacao producao; do
+            kubectl kustomize "platform/overlays/$overlay" > "/tmp/$overlay.yaml"
+          done
+          kubectl kustomize platform/addons/metrics-server/overlays/cloud > /dev/null
+          kubectl kustomize platform/addons/storage > /dev/null
+
+      - name: Scripts
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done

@@ -9,14 +9,14 @@ account=$(aws sts get-caller-identity --query Account --output text)
 k8s=fiap-mecanica-k8s-infra
 dbs=fiap-mecanica-infra-dbs
 lambda=fiap-mecanica-lambda
-app=fiap-mecanica
+servicos=(fiap-mecanica-atendimento fiap-mecanica-pagamento fiap-mecanica-execucao fiap-mecanica-cadastro)
 
 eval "$(aws configure export-credentials --format env)"
 
 set_var() { gh variable set "$2" --env "$env" --repo "$org/$1" --body "$3"; }
 set_secret() { gh secret set "$2" --env "$env" --repo "$org/$1" --body "$3"; }
 
-for repo in $k8s $dbs $lambda $app; do
+for repo in $k8s $dbs $lambda "${servicos[@]}"; do
   gh api -X PUT "repos/$org/$repo/environments/$env" > /dev/null
   set_var $repo TF_STATE_BUCKET "mecanica-tfstate-$account"
   set_var $repo AWS_REGION "$region"
@@ -26,7 +26,7 @@ for repo in $k8s $dbs $lambda $app; do
 done
 
 if [ "${RENOVAR_APENAS_CREDENCIAIS:-}" = 1 ]; then
-  echo "Credenciais da sessão atualizadas em $env nos 4 repositórios"
+  echo "Credenciais da sessão atualizadas em $env nos 7 repositórios"
   exit 0
 fi
 
@@ -41,14 +41,21 @@ set_secret $dbs DATABASE_PASSWORD "$DATABASE_PASSWORD"
 set_secret $lambda JWT_SECRET "$JWT_SECRET"
 set_secret $lambda AUTH_CPF_DB_PASSWORD "$AUTH_CPF_DB_PASSWORD"
 
-set_secret $app JWT_SECRET "$JWT_SECRET"
-set_secret $app DATABASE_PASSWORD "$DATABASE_PASSWORD"
-set_secret $app AUTH_CPF_DB_PASSWORD "$AUTH_CPF_DB_PASSWORD"
-set_secret $app ADMIN_PASSWORD "$ADMIN_PASSWORD"
-
-if [ -n "${NEW_RELIC_LICENSE_KEY:-}" ]; then
-  set_secret $app NEW_RELIC_LICENSE_KEY "$NEW_RELIC_LICENSE_KEY"
-fi
+for nome in JWT_SECRET DATABASE_PASSWORD AUTH_CPF_DB_PASSWORD ADMIN_PASSWORD; do
+  set_secret $k8s "$nome" "${!nome}"
+done
+for nome in CADASTRO_DB PAGAMENTO_DB ATENDIMENTO_DB MONGODB_ROOT MONGODB_EXECUCAO RABBITMQ; do
+  variavel=${nome}_PASSWORD
+  set_secret $k8s "$variavel" "${!variavel:-$(rand 16)}"
+done
+set_secret $k8s MONGODB_REPLICA_KEY "${MONGODB_REPLICA_KEY:-$(rand 32)}"
+for nome in MERCADOPAGO_ACCESS_TOKEN MERCADOPAGO_WEBHOOK_SECRET MAIL_USERNAME MAIL_PASSWORD NEW_RELIC_LICENSE_KEY; do
+  if [ -n "${!nome:-}" ]; then
+    set_secret $k8s "$nome" "${!nome}"
+  else
+    echo "Aviso: $nome não está no ambiente e não foi configurado em $k8s" >&2
+  fi
+done
 for nome in NEW_RELIC_API_KEY NEW_RELIC_ACCOUNT_ID; do
   if [ -n "${!nome:-}" ]; then
     set_secret $k8s "$nome" "${!nome}"
@@ -58,4 +65,4 @@ if [ -n "${ALERT_EMAIL:-}" ]; then
   set_var $k8s ALERT_EMAIL "$ALERT_EMAIL"
 fi
 
-echo "Secrets de $env criados nos 4 repositórios. Guarde a senha do administrador: admin@mecanica.com / $ADMIN_PASSWORD"
+echo "Secrets de $env criados. Guarde a senha do administrador: admin@mecanica.com / $ADMIN_PASSWORD"

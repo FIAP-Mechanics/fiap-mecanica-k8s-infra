@@ -1,0 +1,1642 @@
+{
+  "info": {
+    "_postman_id": "c1f7d6c6-3d93-4b5d-a22c-82fd4b437f7a",
+    "name": "Mecânica - Fase 4",
+    "description": "Collection unificada dos seis microsserviços. Execute primeiro 00 - Autenticação. As pastas de cliente por CPF (00 e 08) usam o API Gateway (gatewayUrl, porta 8080). As requisições de cadastro salvam automaticamente os IDs nas variáveis da collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "atendimentoUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "clienteDocumento",
+      "value": "52998224725",
+      "type": "string"
+    },
+    {
+      "key": "veiculoId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "veiculoPlaca",
+      "value": "ABC1D23",
+      "type": "string"
+    },
+    {
+      "key": "funcionarioId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "funcionarioEmail",
+      "value": "mecanico.postman@mecanica.com",
+      "type": "string"
+    },
+    {
+      "key": "servicoId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "insumoId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "atendimentoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "templateCodigo",
+      "value": "RETIRAR_VEICULO",
+      "type": "string"
+    },
+    {
+      "key": "cadastroUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "pagamentoUrl",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "execucaoUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "mercadoPagoSimuladoUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "atendenteToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "mecanicoToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Autenticação",
+      "item": [
+        {
+          "name": "Login e salvar token",
+          "auth": {
+            "type": "noauth"
+          },
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@mecanica.com\",\n  \"senha\": \"admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/auth/login",
+            "description": "Autentica com o administrador padrão e salva access_token na collection."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login realizado com sucesso', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+                  "pm.collectionVariables.set('accessToken', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Criar atendente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cadastroUrl}}/funcionarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"oficina.atendente@mecanica.com\",\n  \"nome\": \"Atendente Postman\",\n  \"senha\": \"senha123\",\n  \"funcao\": \"ATENDENTE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Criado, ou já existia', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entrar como atendente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cadastroUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"oficina.atendente@mecanica.com\",\n  \"senha\": \"senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('atendenteToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Criar mecanico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cadastroUrl}}/funcionarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"oficina.mecanico@mecanica.com\",\n  \"nome\": \"Mecanico Postman\",\n  \"senha\": \"senha123\",\n  \"funcao\": \"MECANICO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Criado, ou já existia', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Entrar como mecanico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{cadastroUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"oficina.mecanico@mecanica.com\",\n  \"senha\": \"senha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('mecanicoToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login por CPF (cliente) e salvar token",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cpf\": \"{{clienteDocumento}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{gatewayUrl}}/auth/cpf",
+            "description": "Function serverless (via Kong): valida o CPF, consulta o cliente e devolve um JWT com role CLIENTE. O cliente precisa estar cadastrado e ativo (pasta 01)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Autenticação por CPF realizada com sucesso', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.expect(json.access_token).to.be.a('string').and.not.empty;",
+                  "pm.collectionVariables.set('clienteToken', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 - Clientes",
+      "item": [
+        {
+          "name": "Cadastrar cliente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Cliente Postman\",\n  \"documento\": \"{{clienteDocumento}}\",\n  \"email\": \"cliente.postman@mecanica.com\",\n  \"telefone\": \"11987654321\",\n  \"endereco\": {\n    \"cep\": \"01310100\",\n    \"estado\": \"SP\",\n    \"cidade\": \"São Paulo\",\n    \"bairro\": \"Bela Vista\",\n    \"rua\": \"Avenida Paulista\",\n    \"numero\": \"1000\",\n    \"complemento\": \"Conjunto 10\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/cliente"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('clienteId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar clientes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar cliente por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar cliente por documento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/documento?documento={{clienteDocumento}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar cliente",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Cliente Postman Atualizado\",\n  \"documento\": \"{{clienteDocumento}}\",\n  \"email\": \"cliente.postman@mecanica.com\",\n  \"telefone\": \"11999998888\",\n  \"endereco\": {\n    \"cep\": \"01310100\",\n    \"estado\": \"SP\",\n    \"cidade\": \"São Paulo\",\n    \"bairro\": \"Bela Vista\",\n    \"rua\": \"Avenida Paulista\",\n    \"numero\": \"1001\",\n    \"complemento\": \"Conjunto 11\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Vincular veículo ao cliente",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}/veiculo/{{veiculoId}}?placa={{veiculoPlaca}}&marca=Volkswagen&modelo=Gol&ano=2022",
+            "description": "Execute depois de cadastrar o veículo na pasta 02."
+          },
+          "response": []
+        },
+        {
+          "name": "Listar veículos do cliente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}/veiculos"
+          },
+          "response": []
+        },
+        {
+          "name": "Desativar cliente",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}",
+            "description": "Desativação lógica: o cliente deixa de autenticar por CPF (401)."
+          },
+          "response": []
+        },
+        {
+          "name": "Reativar cliente",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{cadastroUrl}}/cliente/{{clienteId}}/reativar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 - Veículos",
+      "item": [
+        {
+          "name": "Cadastrar veículo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Volkswagen\",\n  \"modelo\": \"Gol\",\n  \"placa\": \"{{veiculoPlaca}}\",\n  \"ano\": 2022\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/veiculos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('veiculoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar veículos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/veiculos"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar veículo por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/veiculos/{{veiculoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar veículo por placa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/veiculos/placa/{{veiculoPlaca}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar veículo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"marca\": \"Volkswagen\",\n  \"modelo\": \"Gol Comfortline\",\n  \"ano\": 2023\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/veiculos/{{veiculoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Desativar veículo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{cadastroUrl}}/veiculos/{{veiculoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reativar veículo",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{cadastroUrl}}/veiculos/{{veiculoId}}/reativar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 - Funcionários",
+      "item": [
+        {
+          "name": "Cadastrar funcionário",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{funcionarioEmail}}\",\n  \"nome\": \"Mecânico Postman\",\n  \"senha\": \"senha123\",\n  \"funcao\": \"MECANICO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/funcionarios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('funcionarioId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar funcionários",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/funcionarios"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar funcionário por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/funcionarios/{{funcionarioId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar funcionário por e-mail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/funcionarios/email/{{funcionarioEmail}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar funcionário",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Mecânico Postman Atualizado\",\n  \"funcao\": \"MECANICO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/funcionarios/{{funcionarioId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Desativar funcionário",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{cadastroUrl}}/funcionarios/{{funcionarioId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reativar funcionário",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{cadastroUrl}}/funcionarios/{{funcionarioId}}/reativar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 - Serviços",
+      "item": [
+        {
+          "name": "Cadastrar serviço",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Troca de óleo Postman\",\n  \"descricao\": \"Troca de óleo e filtro\",\n  \"valor\": 150.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/servicos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('servicoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar serviços",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/servicos"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar serviço por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{cadastroUrl}}/servicos/{{servicoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar serviço",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descricao\": \"Troca de óleo, filtro e inspeção\",\n  \"valor\": 175.00\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{cadastroUrl}}/servicos/{{servicoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Desativar serviço",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{cadastroUrl}}/servicos/{{servicoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reativar serviço",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{cadastroUrl}}/servicos/{{servicoId}}/reativar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 - Estoque",
+      "item": [
+        {
+          "name": "Cadastrar insumo no estoque",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"insumo\": {\n    \"nome\": \"Óleo 5W30 Postman\",\n    \"precoUnitario\": 45.90\n  },\n  \"quantidade\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{execucaoUrl}}/estoque"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('insumoId', pm.response.json().insumo.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Listar estoque",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{execucaoUrl}}/estoque"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar item do estoque",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{execucaoUrl}}/estoque/{{insumoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Alterar quantidade",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantidade\": 25\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{execucaoUrl}}/estoque/{{insumoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar dados do insumo",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Óleo sintético 5W30 Postman\",\n  \"precoUnitario\": 49.90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{execucaoUrl}}/estoque/insumo/{{insumoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Desativar item do estoque",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{execucaoUrl}}/estoque/{{insumoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Reativar item do estoque",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{execucaoUrl}}/estoque/{{insumoId}}/reativar"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 - Templates",
+      "item": [
+        {
+          "name": "Criar template RETIRAR_VEICULO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"RETIRAR_VEICULO\",\n  \"conteudo\": \"Seu veículo está pronto para retirada.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{atendimentoUrl}}/templates"
+          },
+          "response": []
+        },
+        {
+          "name": "Criar template VEICULO_RETIRADO",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"VEICULO_RETIRADO\",\n  \"conteudo\": \"Confirmamos a retirada do seu veículo. Obrigado pela preferência.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{atendimentoUrl}}/templates"
+          },
+          "response": []
+        },
+        {
+          "name": "Criar template REPOSICAO_ESTOQUE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"REPOSICAO_ESTOQUE\",\n  \"conteudo\": \"Reposição necessária: %s\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{atendimentoUrl}}/templates"
+          },
+          "response": []
+        },
+        {
+          "name": "Listar templates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/templates"
+          },
+          "response": []
+        },
+        {
+          "name": "Buscar template por código",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/templates/{{templateCodigo}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Atualizar template",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conteudo\": \"Seu orçamento está pronto e precisa de autorização.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{atendimentoUrl}}/templates/{{templateCodigo}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Excluir template",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{atendimentoUrl}}/templates/{{templateCodigo}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 - Fluxo da ordem de serviço",
+      "item": [
+        {
+          "name": "1 - Iniciar atendimento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cliente\": {{clienteId}},\n  \"veiculo\": {{veiculoId}},\n  \"relatoCliente\": \"Barulho na suspensão dianteira\",\n  \"servicos\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{atendimentoUrl}}/atendimento/iniciar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{atendenteToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "  pm.collectionVariables.set('atendimentoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "2 - Buscar atendimento por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "3 - Ver a fila da oficina",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{execucaoUrl}}/execucoes?situacao=AGUARDANDO_DIAGNOSTICO",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A mudança chega por mensagem; espera o processamento.",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4 - Iniciar diagnóstico",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{execucaoUrl}}/execucoes/{{atendimentoId}}/diagnostico/iniciar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5 - Registrar diagnóstico",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{execucaoUrl}}/execucoes/{{atendimentoId}}/diagnostico",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"servicos\": [\n    {\n      \"servico\": {{servicoId}},\n      \"quantidade\": 1\n    }\n  ],\n  \"insumos\": [\n    {\n      \"insumo\": \"{{insumoId}}\",\n      \"quantidade\": 1\n    }\n  ],\n  \"observacoes\": \"Necessária troca de óleo e filtro.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6 - Status: aguardando pagamento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Rode de novo se a mensagem ainda não tiver chegado.",
+                  "pm.test('OS em AGUARDANDO_PAGAMENTO', () => pm.expect(pm.response.json().status).to.eql('AGUARDANDO_PAGAMENTO'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A mudança chega por mensagem; espera o processamento.",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7 - Consultar orçamento e link de pagamento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{pagamentoUrl}}/orcamentos/{{atendimentoId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8 - Pagar (só com o simulador local)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{mercadoPagoSimuladoUrl}}/simulador/pagar/{{atendimentoId}}?status=approved"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9 - Status: em execução",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Rode de novo se a mensagem ainda não tiver chegado.",
+                  "pm.test('OS em EM_EXECUCAO', () => pm.expect(pm.response.json().status).to.eql('EM_EXECUCAO'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A mudança chega por mensagem; espera o processamento.",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Iniciar reparo",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{execucaoUrl}}/execucoes/{{atendimentoId}}/reparo/iniciar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Concluir reparo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{execucaoUrl}}/execucoes/{{atendimentoId}}/reparo/concluir",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - Status: finalizada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Rode de novo se a mensagem ainda não tiver chegado.",
+                  "pm.test('OS em FINALIZADA', () => pm.expect(pm.response.json().status).to.eql('FINALIZADA'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A mudança chega por mensagem; espera o processamento.",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 - Entregar veículo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/entregar",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{atendenteToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Relatório de tempo médio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/relatorios/tempo-medio-servicos"
+          },
+          "response": []
+        },
+        {
+          "name": "Listar atendimentos abertos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/abertos"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08 - Área do cliente (token por CPF)",
+      "item": [
+        {
+          "name": "Minhas ordens de serviço",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clienteToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/atendimento/cliente/minhas"
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar minha OS",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clienteToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/atendimento/{{atendimentoId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Consultar status da minha OS",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{clienteToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/atendimento/{{atendimentoId}}/status"
+          },
+          "response": []
+        },
+        {
+          "name": "Sem token deve retornar 401",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/atendimento/cliente/minhas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rota protegida exige token', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09 - Compensações da saga",
+      "item": [
+        {
+          "name": "Recusar orçamento",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/recusar-orcamento",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{atendenteToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagar com cartão recusado (simulador local)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{mercadoPagoSimuladoUrl}}/simulador/pagar/{{atendimentoId}}?status=rejected"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar falha no reparo (estorna o pagamento)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{execucaoUrl}}/execucoes/{{atendimentoId}}/reparo/falhar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Bloco do motor trincado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mecanicoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Sucesso', () => pm.expect(pm.response.code).to.be.within(200, 299));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Status e motivo do cancelamento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{atendimentoUrl}}/atendimento/{{atendimentoId}}/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Rode de novo se a mensagem ainda não tiver chegado.",
+                  "pm.test('OS em CANCELADA', () => pm.expect(pm.response.json().status).to.eql('CANCELADA'));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A mudança chega por mensagem; espera o processamento.",
+                  "setTimeout(() => {}, 5000);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

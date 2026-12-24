@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  labels:
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: oficina-mecanica
+spec:
+  # O membro do replica set se anuncia como mongodb:27017 e precisa alcançar a si mesmo antes de ficar pronto.
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: mongodb
+  ports:
+  - name: mongodb
+    port: 27017
+    targetPort: mongodb
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+  labels:
+    app.kubernetes.io/name: mongodb
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: oficina-mecanica
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mongodb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mongodb
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: oficina-mecanica
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+      # O MongoDB recusa um keyFile legível pelo grupo, e o fsGroup torna os volumes de Secret legíveis pelo grupo.
+      - name: keyfile
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-ec", "umask 377; rm -f /keyfile/key; printf %s \"$MONGODB_REPLICA_KEY\" > /keyfile/key"]
+        env:
+        - name: MONGODB_REPLICA_KEY
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secrets
+              key: MONGODB_REPLICA_KEY
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 64Mi
+        volumeMounts:
+        - name: keyfile
+          mountPath: /keyfile
+      containers:
+      - name: mongodb
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        args:
+        - --replSet=rs0
+        - --bind_ip_all
+        - --keyFile=/keyfile/key
+        - --wiredTigerCacheSizeGB=0.25
+        env:
+        - name: MONGO_INITDB_ROOT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secrets
+              key: MONGODB_ROOT_USERNAME
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secrets
+              key: MONGODB_ROOT_PASSWORD
+        ports:
+        - name: mongodb
+          containerPort: 27017
+        startupProbe:
+          tcpSocket:
+            port: mongodb
+          periodSeconds: 5
+          failureThreshold: 24
+        readinessProbe:
+          tcpSocket:
+            port: mongodb
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: mongodb
+          periodSeconds: 20
+          failureThreshold: 5
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 100m
+            memory: 384Mi
+          limits:
+            memory: 768Mi
+        volumeMounts:
+        - name: dados
+          mountPath: /data/db
+        - name: keyfile
+          mountPath: /keyfile
+          readOnly: true
+      volumes:
+      - name: keyfile
+        emptyDir:
+          medium: Memory
+  volumeClaimTemplates:
+  - metadata:
+      name: dados
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 2Gi

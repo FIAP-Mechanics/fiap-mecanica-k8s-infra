@@ -103,6 +103,70 @@ resource "newrelic_one_dashboard" "mecanica" {
   }
 
   page {
+    name = "Saga"
+
+    widget_line {
+      title  = "Sagas iniciadas, concluídas e compensadas"
+      row    = 1
+      column = 1
+      width  = 8
+      height = 3
+
+      nrql_query {
+        query = "SELECT sum(saga.iniciadas) AS 'iniciadas', sum(saga.concluidas) AS 'concluídas', sum(saga.compensadas) AS 'compensadas' FROM Metric WHERE ${local.env_filter} TIMESERIES SINCE 1 hour ago"
+      }
+    }
+
+    widget_billboard {
+      title  = "Compensações que falharam"
+      row    = 1
+      column = 9
+      width  = 4
+      height = 3
+
+      nrql_query {
+        query = "SELECT sum(saga.compensacao.falhas) AS 'falhas' FROM Metric WHERE ${local.env_filter} SINCE 1 day ago"
+      }
+    }
+
+    widget_bar {
+      title  = "Compensações por motivo"
+      row    = 4
+      column = 1
+      width  = 6
+      height = 3
+
+      nrql_query {
+        query = "SELECT sum(saga.compensadas) FROM Metric WHERE ${local.env_filter} FACET motivo SINCE 1 day ago"
+      }
+    }
+
+    widget_bar {
+      title  = "Duração média da saga por resultado (minutos)"
+      row    = 4
+      column = 7
+      width  = 6
+      height = 3
+
+      nrql_query {
+        query = "SELECT average(saga.duracao) / 60000 AS 'minutos' FROM Metric WHERE ${local.env_filter} FACET resultado SINCE 1 day ago"
+      }
+    }
+
+    widget_table {
+      title  = "Traces que atravessam as filas"
+      row    = 7
+      column = 1
+      width  = 12
+      height = 3
+
+      nrql_query {
+        query = "SELECT uniques(service.name) AS 'serviços', count(*) AS 'spans' FROM Span WHERE ${local.env_filter} AND service.name IN ('atendimento-service', 'pagamento-service', 'execucao-service') FACET trace.id SINCE 1 hour ago LIMIT 20"
+      }
+    }
+  }
+
+  page {
     name = "APIs"
 
     widget_line {

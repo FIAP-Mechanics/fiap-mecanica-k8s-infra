@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: common-config
+data:
+  JWT_ISSUER: https://api-hml.mecanica.example.com
+  OBSERVABILITY_EXPORT_ENABLED: "true"
+  DEPLOYMENT_ENVIRONMENT: homologacao

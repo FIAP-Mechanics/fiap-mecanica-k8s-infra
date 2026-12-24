@@ -1,0 +1,118 @@
+name: Plataforma
+
+on:
+  push:
+    branches:
+      - homologacao
+      - main
+    paths:
+      - platform/**
+      - scripts/k8s-secrets.sh
+      - .github/workflows/platform.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  ENVIRONMENT: ${{ github.ref_name == 'main' && 'producao' || 'homologacao' }}
+  NS: ${{ github.ref_name == 'main' && 'mecanica-production' || 'mecanica-homologacao' }}
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'producao' || 'homologacao' }}
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.AWS_SESSION_TOKEN }}
+      NEW_RELIC_LICENSE_KEY: ${{ secrets.NEW_RELIC_LICENSE_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read infrastructure outputs
+        id: infra
+        env:
+          BUCKET: ${{ vars.TF_STATE_BUCKET }}
+        run: |
+          read_output() {
+            aws s3 cp "s3://$BUCKET/$1/${ENVIRONMENT}.tfstate" - | jq -er ".outputs.$2.value"
+          }
+          cluster=$(read_output infra-k8s cluster_name) || { echo "::error::Aplique antes o workflow Deploy deste repositório"; exit 1; }
+          db_host=$(read_output infra-db db_host) || { echo "::error::Aplique antes o fiap-mecanica-infra-dbs"; exit 1; }
+          echo "cluster=$cluster" >> "$GITHUB_OUTPUT"
+          echo "db_host=$db_host" >> "$GITHUB_OUTPUT"
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Connect to EKS
+        run: aws eks update-kubeconfig --name "${{ steps.infra.outputs.cluster }}" --region "$AWS_REGION"
+
+      - name: Install storage class and Metrics Server
+        run: |
+          kubectl apply -k platform/addons/storage
+          kubectl apply -k platform/addons/metrics-server/overlays/cloud
+
+      - name: Create secrets
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          AUTH_CPF_DB_PASSWORD: ${{ secrets.AUTH_CPF_DB_PASSWORD }}
+          CADASTRO_DB_PASSWORD: ${{ secrets.CADASTRO_DB_PASSWORD }}
+          PAGAMENTO_DB_PASSWORD: ${{ secrets.PAGAMENTO_DB_PASSWORD }}
+          ATENDIMENTO_DB_PASSWORD: ${{ secrets.ATENDIMENTO_DB_PASSWORD }}
+          MONGODB_ROOT_PASSWORD: ${{ secrets.MONGODB_ROOT_PASSWORD }}
+          MONGODB_REPLICA_KEY: ${{ secrets.MONGODB_REPLICA_KEY }}
+          MONGODB_EXECUCAO_PASSWORD: ${{ secrets.MONGODB_EXECUCAO_PASSWORD }}
+          RABBITMQ_PASSWORD: ${{ secrets.RABBITMQ_PASSWORD }}
+          MERCADOPAGO_ACCESS_TOKEN: ${{ secrets.MERCADOPAGO_ACCESS_TOKEN }}
+          MERCADOPAGO_WEBHOOK_SECRET: ${{ secrets.MERCADOPAGO_WEBHOOK_SECRET }}
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+        run: scripts/k8s-secrets.sh "$NS"
+
+      - name: Apply platform
+        env:
+          DB_HOST: ${{ steps.infra.outputs.db_host }}
+        run: |
+          if [ -z "$NEW_RELIC_LICENSE_KEY" ]; then
+            sed -i 's/OBSERVABILITY_EXPORT_ENABLED: "true"/OBSERVABILITY_EXPORT_ENABLED: "false"/' "platform/overlays/$ENVIRONMENT/common-config.yaml"
+          fi
+          kubectl delete job rds-bootstrap mongodb-init auth-cpf-db-init -n "$NS" --ignore-not-found
+          kubectl kustomize "platform/overlays/$ENVIRONMENT" | sed "s/rds\.invalid/$DB_HOST/" | kubectl apply -f -
+
+      - name: Wait for rollout
+        run: |
+          kubectl wait --for=condition=complete job/rds-bootstrap -n "$NS" --timeout=300s
+          kubectl rollout status statefulset/rabbitmq -n "$NS" --timeout=300s
+          kubectl rollout status statefulset/mongodb -n "$NS" --timeout=300s
+          kubectl wait --for=condition=complete job/mongodb-init -n "$NS" --timeout=300s
+          kubectl rollout status deployment/kong -n "$NS" --timeout=300s
+
+      - name: Install New Relic Kubernetes collector
+        if: ${{ env.NEW_RELIC_LICENSE_KEY != '' }}
+        run: |
+          helm repo add newrelic https://helm-charts.newrelic.com
+          helm upgrade --install nr-k8s-otel-collector newrelic/nr-k8s-otel-collector \
+            --version 0.14.3 \
+            --namespace newrelic --create-namespace \
+            --values platform/addons/newrelic/values.yaml \
+            --set cluster="${{ steps.infra.outputs.cluster }}" \
+            --set-string licenseKey="$NEW_RELIC_LICENSE_KEY" \
+            --wait --timeout 5m
+
+      - name: Show Kubernetes diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods,services,jobs,pvc -n "$NS" -o wide || true
+          kubectl get events -n "$NS" --sort-by=.lastTimestamp || true
